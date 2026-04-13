@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n-parenting-bot
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT}:${N8N_PORT}"  # 使用.env中的端口
+    environment:
+      # 基础配置（从.env读取）
+      - N8N_HOST=${N8N_HOST}
+      - N8N_PORT=${N8N_PORT}
+      - N8N_PROTOCOL=${N8N_PROTOCOL}
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+      
+      # 时区配置（关键！避免定时任务时差问题）
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+      - TZ=${TZ}
+      
+      # 可选：启用执行日志（调试用）
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168  # 保留7天
+      
+      # 可选：配置Webhook域名（后续发布用）
+      # - WEBHOOK_URL=http://your-domain.com/
+      
+    volumes:
+      # 持久化n8n数据（工作流、凭证、执行记录）
+      - ./data:/home/node/.n8n
+      # 可选：挂载自定义节点
+      # - ./config/custom-node.js:/home/node/.n8n/custom/nodes/custom-node.js
+    networks:
+      - n8n-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # 可选：添加pgAdmin管理PostgreSQL（如果后续改用数据库）
+  # postgres:
+  #   image: postgres:15-alpine
+  #   ...
+
+networks:
+  n8n-net:
+    driver: bridge
